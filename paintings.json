@@ -1,0 +1,87 @@
+{
+  "gallery": {
+    "title": "Bluman",
+    "subtitle": "Paintings gallery",
+    "artist": "Pierre B"
+  },
+  "paintings": [
+    {
+      "file": "img-7287.jpg",
+      "title": "Untitled",
+      "size": "50 × 60 cm",
+      "description": "Broad sweeps of yellow wash across teal and slate blue, held down by a dusky violet mass and a thin flash of red along its edge."
+    },
+    {
+      "file": "img-4120.jpg",
+      "title": "Untitled",
+      "size": "40 × 50 cm",
+      "description": "Soft, overlapping shapes in coral, rust and pink gather around a glowing orange core."
+    },
+    {
+      "file": "neon-horizon.jpg",
+      "title": "Untitled",
+      "size": "40 × 50 cm",
+      "description": "A streak of fluorescent pink cuts across a hazy horizon, between a warm sky of peach and ochre and quiet fields of sage and teal."
+    },
+    {
+      "file": "img-2474.jpg",
+      "title": "Untitled",
+      "size": "50 × 60 cm",
+      "description": "Layered blocks of dusty rose, mauve and grey, punctuated by a single black stroke and small notes of white, sage green and ochre."
+    },
+    {
+      "file": "img-1926.jpg",
+      "title": "Untitled",
+      "size": "50 × 60 cm",
+      "description": "Layers of jade, mint and seafoam, crossed by a single bold black stroke, with a spill of lime green at the edges."
+    },
+    {
+      "file": "img-1927.jpg",
+      "title": "Untitled",
+      "size": "50 × 60 cm",
+      "description": "A warm ochre sky settles over a calm grey-blue expanse; one black mark and a small white note hold the balance."
+    },
+    {
+      "file": "img-1929.jpg",
+      "title": "Untitled",
+      "size": "50 × 60 cm",
+      "description": "Shifting blocks of cobalt, sky blue and periwinkle, with pale stones of white and a short black accent."
+    },
+    {
+      "file": "img-1931.jpg",
+      "title": "Untitled",
+      "size": "50 × 60 cm",
+      "description": "A white vessel stands against bold fields of teal, raspberry red, buttery yellow and lavender blue."
+    },
+    {
+      "file": "img-1687.jpg",
+      "title": "Untitled",
+      "size": "40 × 50 cm",
+      "description": "Stacked blocks of terracotta, plum and charcoal, warmed by small flashes of yellow."
+    },
+    {
+      "file": "img-2810.jpg",
+      "title": "Untitled",
+      "size": "50 × 60 cm",
+      "description": "A patchwork of ochre, clay and dusty rose, lit by a stroke of gold and two tiny black marks."
+    },
+    {
+      "file": "img-4118.jpg",
+      "title": "Untitled",
+      "size": "40 × 50 cm",
+      "description": "Torn layers of blush pink and coral drift around a muted sage block, with a pool of deep teal and lemon yellow at the bottom."
+    },
+    {
+      "file": "img-4122.jpg",
+      "title": "Untitled",
+      "size": "40 × 50 cm",
+      "description": "On a calm field of verdigris green, a sky-blue block and a tall brick-red column face each other above a soft band of earthy brown."
+    },
+    {
+      "file": "img-4125.jpg",
+      "title": "Untitled",
+      "size": "60 × 80 cm",
+      "description": "A crowd of quick, layered strokes: lemon yellow, coral and crimson tumble over slate blue and grey, with flashes of white and gold throughout."
+    }
+  ]
+}

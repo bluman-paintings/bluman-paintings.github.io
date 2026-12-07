@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Bluman — Paintings gallery</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='2' y='2' width='9' height='28' fill='%23ff4a2b'/><rect x='12' y='8' width='9' height='22' fill='%232a46ff'/><rect x='22' y='14' width='8' height='16' fill='%23111'/></svg>" />
+  <meta name="description" content="Bluman: a virtual gallery of acrylic paintings by Pierre B. Walk through the room in your browser." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper: #f4f3ef;
+      --ink: #111111;
+      --muted: #6f6e6a;
+      --line: #d9d8d3;
+      --coral: #111111;
+      --cobalt: #111111;
+      --font: "Archivo", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); font-family: var(--font); }
+    #app, #app canvas { position: fixed; inset: 0; display: block; touch-action: none; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    .display { font-weight: 600; letter-spacing: -.02em; }
+
+    /* ---------- Intro / pause overlay ---------- */
+    #overlay {
+      position: fixed; inset: 0; z-index: 20; background: var(--paper);
+      display: grid; grid-template-rows: auto 1fr auto auto .55fr;
+      padding: calc(22px + env(safe-area-inset-top)) clamp(18px, 3.5vw, 48px) calc(22px + env(safe-area-inset-bottom));
+      transition: opacity .5s ease, visibility .5s;
+    }
+    #overlay::after { content: ''; }
+    #overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    #overlay .top {
+      display: flex; justify-content: space-between; gap: 16px; align-items: baseline;
+      font-size: 12px; font-weight: 500; letter-spacing: .04em; color: var(--muted);
+    }
+    #overlay h1 { align-self: end; margin: 0; font-size: clamp(44px, 6.5vw, 84px); line-height: 1; }
+    #bars {
+      display: flex; align-items: flex-end; height: clamp(44px, 9vh, 92px); margin: clamp(18px, 3vh, 30px) 0 0;
+      border-bottom: 1.5px solid var(--ink);
+    }
+    #bars i { display: block; height: 100%; transform-origin: bottom; animation: bar 6s ease-in-out infinite alternate; background: #e2e1dc; transition: background-color 1s; }
+    @keyframes bar { from { transform: scaleY(.55); } to { transform: scaleY(1); } }
+    @media (prefers-reduced-motion: reduce) { #bars i { animation: none; } }
+    #overlay .bottom { display: grid; gap: 22px; margin-top: 10px; justify-items: start; }
+    #overlay .subtitle { margin: 0; font-size: clamp(16px, 1.6vw, 20px); font-weight: 400; color: var(--muted); letter-spacing: 0; }
+    #overlay .subtitle em { font-style: normal; color: var(--ink); }
+    #enter {
+      margin-top: 8px; border: 1px solid var(--ink); background: transparent; color: var(--ink);
+      padding: 13px 26px; font-size: 13px; font-weight: 500; letter-spacing: .04em;
+      transition: background .2s, color .2s;
+    }
+    #enter:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+    #enter:disabled { opacity: .4; cursor: default; }
+    #overlay .help { font-size: 12.5px; line-height: 1.8; color: var(--muted); }
+    #overlay .help kbd {
+      font-family: var(--font); font-size: 11px; font-weight: 500; border: 1px solid var(--line);
+      padding: 0 5px; background: #fff; color: var(--ink);
+    }
+    .paused-only { display: none; }
+    #overlay.paused .intro-only { display: none; }
+    #overlay.paused .paused-only { display: inline; }
+
+    /* ---------- Crosshair + hover hint (desktop) ---------- */
+    #crosshair {
+      position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; z-index: 5;
+      border-radius: 50%; background: rgba(28, 27, 25, .55); box-shadow: 0 0 0 1.5px rgba(255,255,255,.7);
+      opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none;
+    }
+    body.locked #crosshair { opacity: 1; }
+    body.aiming #crosshair { transform: scale(2.2); background: rgba(28, 27, 25, .35); }
+    #hover {
+      position: fixed; left: 50%; top: calc(50% + 26px); transform: translateX(-50%); z-index: 5;
+      font-size: 12px; letter-spacing: .04em; padding: 7px 12px; background: rgba(28,27,25,.78); color: #fff;
+      border-radius: 999px; white-space: nowrap; opacity: 0; transition: opacity .2s; pointer-events: none;
+    }
+    body.aiming #hover { opacity: 1; }
+
+    /* ---------- Info panel ---------- */
+    #panel {
+      position: fixed; z-index: 10; top: 0; right: 0; bottom: 0; width: 420px; max-width: 100%;
+      background: var(--paper); border-left: 1px solid var(--line);
+      padding: 40px 40px 32px; display: flex; flex-direction: column; overflow-y: auto;
+      transform: translateX(100%); transition: transform .5s cubic-bezier(.2,.7,.2,1);
+    }
+    #panel.open { transform: none; }
+    #panel .close {
+      position: absolute; top: 16px; right: 16px; width: 40px; height: 40px; border: 0; background: none;
+      font-size: 16px; font-weight: 400; color: var(--muted); line-height: 1; transition: background .2s, color .2s;
+    }
+    #panel .close:hover { background: var(--ink); color: var(--paper); }
+    #panel .count { margin: 0 0 18px; display: flex; align-items: baseline; gap: 4px; }
+    #panel .count .n { font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: .06em; }
+    #panel .count .of { font-size: 12px; font-weight: 400; color: var(--muted); letter-spacing: .06em; }
+    #panel h2 { font-size: 30px; line-height: 1.1; margin: 0; }
+    #panel .meta { font-size: 13.5px; font-weight: 400; color: var(--muted); margin: 8px 0 0; }
+    #panel .swatch { display: none; }
+    #panel .swatch i { flex: 1; }
+    #panel .desc { font-size: 15px; line-height: 1.65; margin: 22px 0 0; padding-top: 20px; border-top: 1px solid var(--line); white-space: pre-line; }
+    #panel nav { margin-top: auto; padding-top: 32px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    #panel nav button {
+      border: 1px solid var(--line); background: transparent; padding: 12px 14px; font-size: 13px; font-weight: 500;
+      letter-spacing: .02em; transition: background .2s, color .2s, border-color .2s;
+    }
+    
+    #panel nav button:hover { border-color: var(--ink); }
+    #panel .keys { font-size: 11.5px; color: var(--muted); margin: 14px 0 0; text-align: center; }
+
+    /* ---------- Touch joysticks (left = walk, right = look) ---------- */
+    .stick {
+      position: fixed; z-index: 6; width: 128px; height: 128px; border-radius: 50%;
+      bottom: calc(30px + env(safe-area-inset-bottom));
+      background: rgba(244, 243, 239, .55); border: 1px solid rgba(28, 27, 25, .18);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, .08);
+      display: none; touch-action: none; user-select: none; -webkit-user-select: none;
+      opacity: .85; transition: opacity .2s;
+    }
+    #joystick { left: calc(22px + env(safe-area-inset-left)); }
+    #lookstick { right: calc(22px + env(safe-area-inset-right)); }
+    body.show-joy .stick { display: block; }
+    .stick.active { opacity: 1; }
+    .stick .label {
+      position: absolute; left: 0; right: 0; top: -22px; text-align: center; pointer-events: none;
+      font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase; color: rgba(28,27,25,.55);
+    }
+    .stick svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .stick .knob {
+      position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%;
+      background: var(--paper); border: 1px solid rgba(28, 27, 25, .25);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, .18); pointer-events: none;
+    }
+    .stick.active .knob { background: #fff; }
+    #touch-hint {
+      position: fixed; left: 50%; top: calc(16px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 5;
+      font-size: 12.5px; line-height: 1.5; text-align: center; color: var(--ink); background: rgba(244,243,239,.9);
+      padding: 9px 16px; border-radius: 16px; width: max-content; max-width: calc(100vw - 32px);
+      box-shadow: 0 4px 18px rgba(0,0,0,.08); transition: opacity .6s; pointer-events: none;
+    }
+    #touch-hint.gone { opacity: 0; }
+
+    /* ---------- Phones ---------- */
+    @media (max-width: 720px) {
+      #overlay h1 { }
+      #overlay .top { font-size: 11.5px; }
+      #panel {
+        top: auto; left: 0; width: 100%; max-height: 48vh; border-left: 0; border-top: 1px solid var(--line);
+        padding: 22px 20px calc(18px + env(safe-area-inset-bottom)); transform: translateY(100%);
+      }
+      #panel .count { margin-bottom: 8px; }
+      
+      #panel h2 { font-size: 26px; padding-right: 44px; }
+      #panel .swatch { margin-top: 16px; height: 8px; }
+      #panel .desc { margin-top: 14px; font-size: 14.5px; }
+      #panel nav { padding-top: 18px; }
+      #panel .keys { display: none; }
+    }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+
+  <div id="overlay">
+    <header class="top"><span id="g-artist"></span><span id="g-count"></span></header>
+    <h1 id="g-title" class="display">Bluman</h1>
+    <div id="bars" aria-hidden="true"></div>
+    <div class="bottom">
+      <p class="subtitle display"><span class="intro-only" id="g-subtitle"></span><span class="paused-only"><em>Paused</em></span></p>
+      <button id="enter" disabled>Loading…</button>
+      <div class="help" id="help"></div>
+    </div>
+  </div>
+
+  <div id="crosshair"></div>
+  <div id="hover"></div>
+  <div id="joystick" class="stick" aria-label="Walk">
+    <span class="label">Walk</span>
+    <svg viewBox="0 0 128 128" aria-hidden="true" fill="rgba(28,27,25,.38)">
+      <path d="M64 12 l7 9 h-14z" /><path d="M64 116 l7 -9 h-14z" />
+      <path d="M12 64 l9 -7 v14z" /><path d="M116 64 l-9 -7 v14z" />
+    </svg>
+    <div class="knob"></div>
+  </div>
+  <div id="lookstick" class="stick" aria-label="Look around">
+    <span class="label">Look</span>
+    <svg viewBox="0 0 128 128" aria-hidden="true" fill="none" stroke="rgba(28,27,25,.38)" stroke-width="3" stroke-linecap="round">
+      <path d="M40 30 a40 40 0 0 1 48 0" /><path d="M40 98 a40 40 0 0 0 48 0" />
+      <path d="M30 40 a40 40 0 0 0 0 48" /><path d="M98 40 a40 40 0 0 1 0 48" />
+    </svg>
+    <div class="knob"></div>
+  </div>
+  <div id="touch-hint" class="gone">Left stick to walk · right stick to look<br>Tap a painting to see it up close</div>
+
+  <aside id="panel" aria-hidden="true">
+    <button class="close" aria-label="Back to the gallery">✕</button>
+    <p class="count"><span class="n"></span><span class="of"></span></p>
+    <h2 class="title display"></h2>
+    <p class="meta"></p>
+    <div class="swatch" aria-hidden="true"></div>
+    <p class="desc"></p>
+    <nav>
+      <button class="prev">← Previous</button>
+      <button class="next">Next →</button>
+    </nav>
+    <p class="keys">← → to browse · Esc to keep walking</p>
+  </aside>
+
+  <script type="module" src="gallery.js"></script>
+</body>
+</html>
