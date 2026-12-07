@@ -6,9 +6,7 @@
   <title>Bluman gallery</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='2' y='2' width='9' height='28' fill='%23ff4a2b'/><rect x='12' y='8' width='9' height='22' fill='%232a46ff'/><rect x='22' y='14' width='8' height='16' fill='%23111'/></svg>" />
   <meta name="description" content="Bluman: a virtual gallery of acrylic paintings by Pierre B. Walk through the room in your browser." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet" />
+  <link href="fonts/archivo.css" rel="stylesheet" />
   <style>
     :root {
       --paper: #f4f3ef;
@@ -158,9 +156,6 @@
       #panel .keys { display: none; }
     }
   </style>
-  <script type="importmap">
-    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
-  </script>
 </head>
 <body>
   <div id="app"></div>
@@ -210,6 +205,17 @@
     <p class="keys">← → to browse · Esc to keep walking</p>
   </aside>
 
+  <script>
+    // If the 3D gallery can't start (blocked script, no WebGL…), say so instead of "Loading…" forever.
+    (function () {
+      function fail() {
+        var b = document.getElementById('enter');
+        if (b && b.disabled) b.textContent = 'This browser could not open the gallery. Try Chrome, Safari or Firefox.';
+      }
+      window.addEventListener('error', fail);
+      setTimeout(function () { var b = document.getElementById('enter'); if (b && b.disabled && /^Loading…$/.test(b.textContent)) fail(); }, 20000);
+    })();
+  </script>
   <script type="module" src="gallery.js"></script>
 </body>
 </html>

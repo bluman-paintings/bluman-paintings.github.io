@@ -1,6 +1,6 @@
 // Virtual painting gallery — a walkable 3D room built with Three.js.
 // Paintings and their texts come from paintings.json; images live in images/.
-import * as THREE from 'three';
+import * as THREE from './vendor/three.module.min.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const isTouch = matchMedia('(pointer: coarse)').matches;
