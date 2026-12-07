@@ -139,12 +139,27 @@ function titleTexture(meta, _palette, count) {
   return canvasTexture(2048, 1024, (g) => {
     g.fillStyle = INK;
     g.font = `600 150px ${FONT}`;
-    g.fillText(meta.title || 'Gallery', 70, 420);
+    g.fillText(meta.title || 'Gallery', 70, 300);
+    // The same flat colour band as on the welcome screen (same widths and order).
+    const x0 = 76, x1 = 1900, top = 360, bh = 190;
+    if (_palette.length) {
+      const rnd = rng(3);
+      const flex = _palette.map(() => { const f = 1 + Math.floor(rnd() * 3); rnd(); return f; });
+      const unit = (x1 - x0) / flex.reduce((a, b) => a + b, 0);
+      let x = x0;
+      _palette.forEach((c, i) => {
+        g.fillStyle = c;
+        g.fillRect(x, top, unit * flex[i] + 0.8, bh);
+        x += unit * flex[i];
+      });
+    }
+    g.fillStyle = INK;
+    g.fillRect(x0, top + bh, x1 - x0, 5);
     g.fillStyle = '#7a7975';
     g.font = `400 58px ${FONT}`;
     const line = [meta.artist, meta.subtitle].filter(Boolean).join(' — ');
-    g.fillText(line, 76, 530);
-    if (count) g.fillText(`${count} works · Acrylic on canvas`, 76, 610);
+    g.fillText(line, 76, top + bh + 90);
+    if (count) g.fillText(`${count} works · Acrylic on canvas`, 76, top + bh + 165);
   });
 }
 
@@ -239,11 +254,10 @@ function drawBars(colors) {
   const rnd = rng(3);
   if (el.children.length !== colors.length) {
     el.innerHTML = '';
-    colors.forEach((_, i) => {
+    colors.forEach(() => {
       const b = document.createElement('i');
       b.style.flex = String(1 + Math.floor(rnd() * 3));
-      b.style.animationDelay = `${-(i * 0.3) % 6}s`;
-      b.style.animationDuration = `${5 + rnd() * 3}s`;
+      rnd(); // keeps the widths in step with the entrance wall band
       el.appendChild(b);
     });
   }
