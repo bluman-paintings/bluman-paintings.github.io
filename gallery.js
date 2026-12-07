@@ -145,20 +145,6 @@ function titleTexture(meta, _palette, count) {
     const line = [meta.artist, meta.subtitle].filter(Boolean).join(' — ');
     g.fillText(line, 76, 530);
     if (count) g.fillText(`${count} works · Acrylic on canvas`, 76, 610);
-    if (_palette.length) {
-      const rnd = rng(3), x0 = 76, x1 = 1500, base = 860;
-      const flex = _palette.map(() => 1 + Math.floor(rnd() * 3));
-      const unit = (x1 - x0) / flex.reduce((a, b) => a + b, 0);
-      let x = x0;
-      _palette.forEach((c, i) => {
-        const bh = 90 + rnd() * 80;
-        g.fillStyle = c;
-        g.fillRect(x, base - bh, unit * flex[i] + 0.5, bh);
-        x += unit * flex[i];
-      });
-      g.fillStyle = INK;
-      g.fillRect(x0, base, x1 - x0, 4);
-    }
   });
 }
 
