@@ -659,8 +659,8 @@ function hangGrid(files, texs, rows, cols, at, paper) {
 
   // One soft pool of light and a few track spots for the whole grid
   const pool = new THREE.Mesh(
-    new THREE.PlaneGeometry(gw * 1.5 + 1.2, gh * 1.5 + 1.2),
-    new THREE.MeshBasicMaterial({ map: glowTexture, color: '#ffe3bd', transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false })
+    new THREE.PlaneGeometry(gw * 1.25 + 0.7, gh * 1.25 + 0.7),
+    new THREE.MeshBasicMaterial({ map: glowTexture, color: '#fff1e0', transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false })
   );
   pool.position.set(0, 0.1, 0.002);
   group.add(pool);
