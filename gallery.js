@@ -24,6 +24,7 @@ const CEIL = 4;           // ceiling height
 const START = 3.4;        // free space before the first paintings
 const BACK = 1.5;         // back wall position (z)
 const WALK = 2.4, RUN = 4.8;
+const WALK_TOUCH = 3.4;       // phones: a bit quicker, the stick is less precise than keys
 const PAD = 0.45;         // how close the visitor may get to a wall
 const DEFAULT_MEDIUM = 'Acrylic on canvas';
 // Second room (works on paper), behind the entrance wall, reached through a doorway.
@@ -101,13 +102,22 @@ function woodTexture() {
 }
 
 // Soft radial glow used for the "spotlight pool" on the wall.
-const glowTexture = canvasTexture(256, 256, (g, w, h) => {
-  const grd = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-  grd.addColorStop(0, 'rgba(255,255,255,1)');
-  grd.addColorStop(0.45, 'rgba(255,255,255,0.55)');
-  grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd;
-  g.fillRect(0, 0, w, h);
+// Drawn pixel by pixel with a smooth falloff and a little grain, so the faint
+// pool doesn't show as stepped rings (banding) on phone screens.
+const glowTexture = canvasTexture(512, 512, (g, w, h) => {
+  const img = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const r = Math.hypot(x - w / 2 + 0.5, y - h / 2 + 0.5) / (w / 2);
+      const t = Math.max(0, 1 - r);
+      const a = t * t * (3 - 2 * t) * (0.55 + 0.45 * t);          // smooth to 0 at the rim
+      const v = Math.min(255, Math.max(0, a * 255 + (Math.random() - 0.5) * 3));
+      const i = (y * w + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+      img.data[i + 3] = v;
+    }
+  }
+  g.putImageData(img, 0, 0);
 });
 
 // Blurred rectangle used as a fake drop shadow behind each painting.
@@ -354,8 +364,8 @@ function buildRoom(meta, palette = []) {
   const midZ = (BACK - L) / 2;
 
   // Materials
-  const wallMat = new THREE.MeshStandardMaterial({ color: '#f4f2ed', roughness: 0.95 });
-  const ceilMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#dedad3', roughness: 1 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: '#f4f2ed', roughness: 0.95, dithering: true });
+  const ceilMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#dedad3', roughness: 1, dithering: true });
   const floorTex = woodTexture();
   floorTex.repeat.set(ROOM_W / 1.2, depth / 2.4);
   const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.55, metalness: 0 });
@@ -478,7 +488,7 @@ function hang(it, wallPoint, rotY) {
   const pool = new THREE.Mesh(
     new THREE.PlaneGeometry(Math.max(w, h) * 2.4 + 0.8, Math.max(w, h) * 2.4 + 0.8),
     new THREE.MeshBasicMaterial({
-      map: glowTexture, color: '#ffe3bd', transparent: true, opacity: 0.16,
+      map: glowTexture, color: '#ffe3bd', transparent: true, opacity: 0.16, dithering: true,
       blending: THREE.AdditiveBlending, depthWrite: false,
     })
   );
@@ -660,7 +670,7 @@ function hangGrid(files, texs, rows, cols, at, paper) {
   // One soft pool of light and a few track spots for the whole grid
   const pool = new THREE.Mesh(
     new THREE.PlaneGeometry(gw * 1.25 + 0.7, gh * 1.25 + 0.7),
-    new THREE.MeshBasicMaterial({ map: glowTexture, color: '#fff1e0', transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false })
+    new THREE.MeshBasicMaterial({ map: glowTexture, color: '#fff1e0', transparent: true, opacity: 0.08, dithering: true, blending: THREE.AdditiveBlending, depthWrite: false })
   );
   pool.position.set(0, 0.1, 0.002);
   group.add(pool);
@@ -753,7 +763,7 @@ function updateMovement(dt) {
   pitch = clamp(pitch + lookStick.y * Math.abs(lookStick.y) * 1.4 * dt, -1.2, 1.2);
   let f = k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') + joy.y;
   let s = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft') + joy.x;
-  const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') ? RUN : WALK;
+  const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') ? RUN : isTouch ? WALK_TOUCH : WALK;
   const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
   const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   const want = fwd.multiplyScalar(f).add(right.multiplyScalar(s));
