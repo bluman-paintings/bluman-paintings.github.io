@@ -26,6 +26,13 @@ const BACK = 1.5;         // back wall position (z)
 const WALK = 2.4, RUN = 4.8;
 const PAD = 0.45;         // how close the visitor may get to a wall
 const DEFAULT_MEDIUM = 'Acrylic on canvas';
+// Second room (works on paper), behind the entrance wall, reached through a doorway.
+const R2_D = 6;           // depth of the second room
+const R2_W = 5.6;         // width of the second room
+const DOOR_W = 2.0, DOOR_H = 2.7;
+const A4 = { w: 0.21, h: 0.297 };
+let hasRoom2 = false;
+const mats = {};
 
 // ---------- Renderer / scene / camera ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -155,11 +162,6 @@ function titleTexture(meta, _palette, count) {
     }
     g.fillStyle = INK;
     g.fillRect(x0, top + bh, x1 - x0, 5);
-    g.fillStyle = '#7a7975';
-    g.font = `400 58px ${FONT}`;
-    const line = [meta.artist, meta.subtitle].filter(Boolean).join(' — ');
-    g.fillText(line, 76, top + bh + 90);
-    if (count) g.fillText(`${count} works · Acrylic on canvas`, 76, top + bh + 165);
   });
 }
 
@@ -276,7 +278,11 @@ async function init() {
   delete $('#g-title').dataset.word;
   $('#g-subtitle').textContent = meta.subtitle || '';
   $('#g-artist').textContent = meta.artist || '';
-  $('#g-count').textContent = `${list.length} works`;
+  const paper = data.paper && Array.isArray(data.paper.walls) ? data.paper : null;
+  const paperFiles = paper ? paper.walls.flatMap((w) => w.files || []) : [];
+  $('#g-count').textContent = paperFiles.length
+    ? `${list.length} paintings · ${paperFiles.length} works on paper`
+    : `${list.length} works`;
   drawBars(Array.from({ length: 26 }, () => '#e2e1dc'));
 
 
@@ -294,14 +300,15 @@ async function init() {
     enterBtn.textContent = `Loading ${loaded} / ${total}`;
   };
   const loader = new THREE.TextureLoader(manager);
-  const textures = await Promise.all(
-    list.map((p) =>
-      loader.loadAsync('images/' + encodeURI(p.file)).catch(() => {
-        console.warn(`Could not load images/${p.file}, skipping it.`);
-        return null;
-      })
-    )
-  );
+  const load = (file) =>
+    loader.loadAsync('images/' + encodeURI(file)).catch(() => {
+      console.warn(`Could not load images/${file}, skipping it.`);
+      return null;
+    });
+  const [textures, paperTextures] = await Promise.all([
+    Promise.all(list.map((p) => load(p.file))),
+    Promise.all(paperFiles.map(load)),
+  ]);
 
   items = [];
   list.forEach((p, i) => {
@@ -324,7 +331,10 @@ async function init() {
   };
   const palette = items.flatMap((it) => it.colors).sort((a, b) => hue(a) - hue(b));
   if (palette.length) drawBars(palette);
+  hasRoom2 = paperFiles.length > 0;
   buildRoom(meta, palette);
+  if (hasRoom2) buildPaperRoom(paper, paperTextures);
+  items.forEach((it, i) => (it.index = i));
 
   camera.position.set(0.9, EYE, 0.6);
   enterBtn.disabled = false;
@@ -350,11 +360,13 @@ function buildRoom(meta, palette = []) {
   floorTex.repeat.set(ROOM_W / 1.2, depth / 2.4);
   const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.55, metalness: 0 });
   const baseMat = new THREE.MeshStandardMaterial({ color: '#d8d3c9', roughness: 0.8 });
+  Object.assign(mats, { wallMat, ceilMat, floorMat, baseMat });
 
   // Floor + ceiling
   floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, depth), floorMat);
   floorMesh.rotation.x = -Math.PI / 2;
   floorMesh.position.set(0, 0, midZ);
+  floorMesh.userData.floor = true;
   scene.add(floorMesh);
 
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, depth), ceilMat);
@@ -367,7 +379,7 @@ function buildRoom(meta, palette = []) {
     [depth, -ROOM_W / 2, midZ, Math.PI / 2],
     [depth, ROOM_W / 2, midZ, -Math.PI / 2],
     [ROOM_W, 0, -L, 0],
-    [ROOM_W, 0, BACK, Math.PI],
+    ...(hasRoom2 ? [] : [[ROOM_W, 0, BACK, Math.PI]]),
   ];
   for (const [w, x, z, ry] of walls) {
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, CEIL), wallMat);
@@ -530,13 +542,208 @@ function hang(it, wallPoint, rotY) {
   it.normal = new THREE.Vector3(0, 0, 1).applyQuaternion(group.quaternion);
 }
 
+// ---------- Second room: works on paper, hung in grids ----------
+function textPlate(lines, w = 1024, h = 256) {
+  return canvasTexture(w, h, (g) => {
+    g.clearRect(0, 0, w, h);
+    g.textAlign = 'center';
+    lines.forEach(([text, font, color, y]) => { g.font = font; g.fillStyle = color; g.fillText(text, w / 2, y); });
+  });
+}
+
+function buildPaperRoom(paper, textures) {
+  const z0 = BACK, z1 = BACK + R2_D, midZ = (z0 + z1) / 2;
+  const { wallMat, ceilMat, floorMat, baseMat } = mats;
+  const T = 0.2; // thickness of the wall between the rooms
+
+  // Floor + ceiling
+  const floorTex = floorMat.map.clone();
+  floorTex.needsUpdate = true;
+  floorTex.repeat.set(R2_W / 1.2, R2_D / 2.4);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(R2_W, R2_D), floorMat.clone());
+  floor.material.map = floorTex;
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(0, 0, midZ);
+  floor.userData.floor = true;
+  scene.add(floor);
+  pickables.push(floor);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(R2_W, R2_D), ceilMat);
+  ceil.rotation.x = Math.PI / 2;
+  ceil.position.set(0, CEIL, midZ);
+  scene.add(ceil);
+
+  // Outer walls of room 2
+  const walls = [
+    [R2_D, -R2_W / 2, midZ, Math.PI / 2],
+    [R2_D, R2_W / 2, midZ, -Math.PI / 2],
+    [R2_W, 0, z1, Math.PI],
+  ];
+  for (const [w, x, z, ry] of walls) {
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, CEIL), wallMat);
+    wall.position.set(x, CEIL / 2, z);
+    wall.rotation.y = ry;
+    scene.add(wall);
+    pickables.push(wall);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.09, 0.02), baseMat);
+    base.position.set(x, 0.045, z);
+    base.rotation.y = ry;
+    base.translateZ(0.01);
+    scene.add(base);
+  }
+
+  // The wall between the rooms, with a doorway in the middle
+  const sideW = (ROOM_W - DOOR_W) / 2;
+  const blocks = [
+    [sideW, CEIL, -(DOOR_W / 2 + sideW / 2), CEIL / 2],
+    [sideW, CEIL, DOOR_W / 2 + sideW / 2, CEIL / 2],
+    [DOOR_W, CEIL - DOOR_H, 0, (DOOR_H + CEIL) / 2],
+  ];
+  for (const [w, h, x, y] of blocks) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, T), wallMat);
+    b.position.set(x, y, z0);
+    scene.add(b);
+    pickables.push(b);
+    if (y === CEIL / 2) {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.09, T + 0.04), baseMat);
+      base.position.set(x, 0.045, z0);
+      scene.add(base);
+    }
+  }
+  // Small sign above the doorway, on both sides
+  const sign = textPlate([['Works on paper', `500 92px ${FONT}`, '#4a4946', 150]]);
+  for (const [z, ry] of [[z0 - T / 2 - 0.003, Math.PI], [z0 + T / 2 + 0.003, 0]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), new THREE.MeshBasicMaterial({ map: sign, transparent: true, toneMapped: false }));
+    m.position.set(0, DOOR_H + 0.28, z);
+    m.rotation.y = ry;
+    scene.add(m);
+  }
+
+  // Lights
+  const lampMat = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
+  for (const z of [z0 + 1.8, z0 + 4.4]) {
+    const light = new THREE.PointLight('#fff4e6', 9, 0, 2);
+    light.position.set(0, CEIL - 0.3, z);
+    scene.add(light);
+    const lamp = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 2.2), lampMat);
+    lamp.rotation.x = Math.PI / 2;
+    lamp.position.set(0, CEIL - 0.005, z);
+    scene.add(lamp);
+  }
+
+  // Grids
+  const where = {
+    far: { p: new THREE.Vector3(0, 0, z1), ry: Math.PI, maxD: R2_D - 1 },
+    left: { p: new THREE.Vector3(R2_W / 2, 0, midZ), ry: -Math.PI / 2, maxD: R2_W - 2 * PAD },
+    right: { p: new THREE.Vector3(-R2_W / 2, 0, midZ), ry: Math.PI / 2, maxD: R2_W - 2 * PAD },
+  };
+  let k = 0;
+  for (const wall of paper.walls) {
+    const files = wall.files || [];
+    const texs = textures.slice(k, k + files.length);
+    k += files.length;
+    const at = where[wall.wall] || where.far;
+    const cols = wall.cols || Math.ceil(Math.sqrt(files.length));
+    const rows = wall.rows || Math.ceil(files.length / cols);
+    hangGrid(files, texs, rows, cols, at, paper);
+  }
+}
+
+function hangGrid(files, texs, rows, cols, at, paper) {
+  const gx = 0.05, gy = 0.06;
+  const gw = cols * A4.w + (cols - 1) * gx, gh = rows * A4.h + (rows - 1) * gy;
+  const centerY = Math.max(EYE, gh / 2 + 0.7);
+  const group = new THREE.Group();
+  group.position.set(at.p.x, centerY, at.p.z);
+  group.rotation.y = at.ry;
+  scene.add(group);
+
+  // One soft pool of light and a few track spots for the whole grid
+  const pool = new THREE.Mesh(
+    new THREE.PlaneGeometry(gw * 1.5 + 1.2, gh * 1.5 + 1.2),
+    new THREE.MeshBasicMaterial({ map: glowTexture, color: '#ffe3bd', transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  pool.position.set(0, 0.1, 0.002);
+  group.add(pool);
+  const spotMat = new THREE.MeshStandardMaterial({ color: '#4a4744', roughness: 0.5, metalness: 0.2 });
+  const nSpots = Math.max(2, Math.round(gw / 1.1));
+  for (let i = 0; i < nSpots; i++) {
+    const spot = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.16, 20), spotMat);
+    spot.position.set((i - (nSpots - 1) / 2) * (gw / nSpots), CEIL - centerY - 0.12, 1.1);
+    spot.rotation.x = -0.75;
+    group.add(spot);
+  }
+
+  const edgeMat = new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.9, emissive: '#ffffff', emissiveIntensity: 0.35 });
+  const depth = 0.004;
+  files.forEach((file, i) => {
+    const tex = texs[i];
+    if (!tex) return;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = maxAniso;
+    const r = Math.floor(i / cols), c = i % cols;
+    const x = -gw / 2 + A4.w / 2 + c * (A4.w + gx);
+    const y = gh / 2 - A4.h / 2 - r * (A4.h + gy);
+
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(A4.w * 1.3 + 0.04, A4.h * 1.3 + 0.04),
+      new THREE.MeshBasicMaterial({ map: shadowTexture, transparent: true, opacity: 0.22, depthWrite: false })
+    );
+    shadow.position.set(x + 0.006, y - 0.012, 0.003);
+    group.add(shadow);
+
+    const front = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: new THREE.Color(0.97, 0.97, 0.97) });
+    const sheet = new THREE.Mesh(new THREE.BoxGeometry(A4.w, A4.h, depth), [edgeMat, edgeMat, edgeMat, edgeMat, front, edgeMat]);
+    sheet.position.set(x, y, 0.012);
+    group.add(sheet);
+
+    const it = {
+      p: { file, title: 'Untitled', medium: paper.medium || 'Acrylic on paper', size: paper.size || '21 × 29.7 cm' },
+      tex, colors: [], w: A4.w, h: A4.h, minD: 0.75, maxD: at.maxD, paper: true,
+    };
+    sheet.userData.item = it;
+    pickables.push(sheet);
+    group.updateMatrixWorld(true);
+    it.center = group.localToWorld(new THREE.Vector3(x, y, 0.014));
+    it.normal = new THREE.Vector3(0, 0, 1).applyQuaternion(group.quaternion);
+    items.push(it);
+  });
+
+  // One discreet label for the wall
+  const label = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.26, 0.13),
+    new THREE.MeshBasicMaterial({ map: labelTexture({ title: paper.title || 'Works on paper', medium: paper.medium, size: `${files.length} × A4` }, ''), toneMapped: false })
+  );
+  label.position.set(gw / 2 + 0.3, EYE - 0.28 - centerY, 0.006);
+  group.add(label);
+}
+
 // ---------- Movement ----------
-function clampToRoom(v) {
-  v.x = clamp(v.x, -ROOM_W / 2 + PAD, ROOM_W / 2 - PAD);
-  v.z = clamp(v.z, -roomLength + PAD, BACK - PAD);
-  v.y = EYE;
+// Keep the visitor inside the rooms. With a second room, the only way through the
+// wall at z = BACK is the doorway; "from" is where they are coming from.
+function clampToRoom(v, from = camera.position) {
+  v.z = clamp(v.z, -roomLength + PAD, hasRoom2 ? BACK + R2_D - PAD : BACK - PAD);
+  const halfW = hasRoom2 && v.z > BACK ? R2_W / 2 : ROOM_W / 2;
+  v.x = clamp(v.x, -halfW + PAD, halfW - PAD);
+  if (hasRoom2) {
+    const lane = DOOR_W / 2 - 0.3;
+    const sideFrom = from.z < BACK, sideTo = v.z < BACK;
+    if (sideFrom !== sideTo) {
+      // Crossing the wall: only allowed through the doorway.
+      const t = (BACK - from.z) / (v.z - from.z || 1e-6);
+      const xCross = from.x + (v.x - from.x) * t;
+      if (Math.abs(xCross) > lane) v.z = sideFrom ? BACK - PAD : BACK + PAD;
+    }
+    // The wall (plus a margin) blocks z in (BACK - PAD, BACK + PAD), except in the doorway lane.
+    if (Math.abs(v.z - BACK) < PAD && Math.abs(v.x) > lane) {
+      const fromInDoor = Math.abs(from.z - BACK) < PAD && Math.abs(from.x) <= lane + 1e-6;
+      if (fromInDoor) v.x = clamp(v.x, -lane, lane);        // sliding sideways inside the doorway
+      else v.z = from.z < BACK ? BACK - PAD : BACK + PAD;   // walking into the wall: stop at it
+    }
+  }
   return v;
 }
+
+const sideOf = (v) => (hasRoom2 && v.z > BACK ? 2 : 1);
 
 
 function updateMovement(dt) {
@@ -553,8 +760,11 @@ function updateMovement(dt) {
   if (want.lengthSq() > 1) want.normalize();
   want.multiplyScalar(speed);
   velocity.lerp(want, 1 - Math.exp(-10 * dt));
+  const from = camera.position.clone();
   camera.position.addScaledVector(velocity, dt);
-  clampToRoom(camera.position);
+  clampToRoom(camera.position, from);
+  // After looking closely at a small work the eye may be higher or lower: drift back.
+  camera.position.y += (EYE - camera.position.y) * (1 - Math.exp(-4 * dt));
 }
 
 function glideTo(pos, toYaw, toPitch, dur, done) {
@@ -582,6 +792,7 @@ function stepTween(dt) {
 
 function walkTo(point) {
   const target = clampToRoom(point.clone());
+  target.y = EYE;
   const dist = target.distanceTo(camera.position);
   glideTo(target, yaw, pitch, clamp(dist / 3, 0.4, 2.5));
 }
@@ -600,8 +811,9 @@ function openPainting(index) {
   document.body.classList.remove('aiming');
 
   const { p } = it;
-  $('.count .n', panel).textContent = String(index + 1);
-  $('.count .of', panel).textContent = `/ ${items.length}`;
+  const group = groupOf(it);
+  $('.count .n', panel).textContent = `${it.paper ? 'Paper' : 'Painting'} ${group.indexOf(it) + 1}`;
+  $('.count .of', panel).textContent = `/ ${group.length}`;
   $('.swatch', panel).innerHTML = (it.colors || []).map((c) => `<i style="background:${c}"></i>`).join('');
   $('.title', panel).textContent = p.title || 'Untitled';
   $('.meta', panel).textContent = [p.year, p.medium || DEFAULT_MEDIUM, p.size].filter(Boolean).join(' · ');
@@ -625,14 +837,25 @@ function openPainting(index) {
   const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const hm = it.h + 0.45, wm = it.w + 0.5;
   let d = Math.max(hm / (2 * tan * fracY), wm / (2 * tan * camera.aspect * fracX));
-  d = clamp(d, 1.1, it.normal.z > 0.5 ? roomLength - 1 : ROOM_W - 2 * PAD);
+  d = clamp(d, it.minD || 1.1, it.maxD || (it.normal.z > 0.5 ? roomLength - 1 : ROOM_W - 2 * PAD));
 
   const pos = it.center.clone().addScaledVector(it.normal, d);
-  pos.y = EYE;
+  pos.y = it.paper ? clamp(it.center.y, 1.1, 2.2) : EYE;
   const dir = it.center.clone().sub(pos);
   const toYaw = Math.atan2(-dir.x, -dir.z);
   const toPitch = Math.atan2(dir.y, Math.hypot(dir.x, dir.z));
-  glideTo(pos, toYaw, toPitch, 1.3);
+  if (sideOf(pos) !== sideOf(camera.position)) {
+    // Walk through the doorway rather than through the wall.
+    const goingIn = sideOf(pos) === 2;
+    const door = new THREE.Vector3(0, EYE, BACK + (goingIn ? -0.6 : 0.6));
+    const after = new THREE.Vector3(0, EYE, BACK + (goingIn ? 0.8 : -0.8));
+    const doorYaw = goingIn ? Math.PI : 0;
+    glideTo(door, doorYaw, 0, clamp(camera.position.distanceTo(door) / 3.5, 0.5, 2.5), () =>
+      glideTo(after, doorYaw, 0, 0.45, () => glideTo(pos, toYaw, toPitch, clamp(after.distanceTo(pos) / 3.5, 0.6, 1.6)))
+    );
+  } else {
+    glideTo(pos, toYaw, toPitch, 1.3);
+  }
 }
 
 function closePainting(resume) {
@@ -651,9 +874,14 @@ function closePainting(resume) {
   }
 }
 
+// Previous / Next stay within the same collection: paintings on canvas, or works on paper.
+const groupOf = (it) => items.filter((o) => !!o.paper === !!it.paper);
 function step(dir) {
-  if (!items.length) return;
-  openPainting((current + dir + items.length) % items.length);
+  const it = items[current];
+  if (!it) return;
+  const group = groupOf(it);
+  const k = group.indexOf(it);
+  openPainting(group[(k + dir + group.length) % group.length].index);
 }
 
 $('.close', panel).addEventListener('click', () => closePainting(true));
@@ -710,7 +938,7 @@ function handlePick(hit) {
     openPainting(it.index);
   } else if (state === 'viewing') {
     closePainting(true);
-  } else if (hit.object === floorMesh && !isTouch) {
+  } else if (hit.object.userData.floor && !isTouch) {
     walkTo(hit.point);
   }
 }
@@ -892,4 +1120,4 @@ init().catch((err) => {
 });
 
 // Handy from the browser console: gallery.open(0), gallery.close()
-window.gallery = { open: openPainting, close: () => closePainting(true) };
+window.gallery = { open: openPainting, close: () => closePainting(true), place: (x, z, y = 0, p = 0) => { camera.position.set(x, EYE, z); yaw = y; pitch = p; }, pos: () => camera.position.toArray().map((v) => +v.toFixed(2)), state: () => state };
