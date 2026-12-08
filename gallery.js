@@ -343,7 +343,7 @@ async function init() {
 
 function buildRoom(meta, palette = []) {
   const n = items.length;
-  const endItem = n % 2 === 1 ? items[n - 1] : null;
+  const endItem = n > 2 ? items[n - 1] : null; // the last painting always faces you at the end of the hall
   const side = endItem ? items.slice(0, -1) : items;
   const maxW = Math.max(1, ...side.map((i) => i.w));
   const spacing = Math.max(3.6, maxW + 2);
