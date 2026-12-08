@@ -112,7 +112,6 @@
           "paper/p-4150.jpg",
           "paper/p-4151.jpg",
           "paper/p-4166.jpg",
-          "paper/p-4191.jpg",
           "paper/p-4167.jpg",
           "paper/p-4165.jpg",
           "paper/p-4157.jpg",
@@ -124,20 +123,18 @@
           "paper/p-4154.jpg",
           "paper/p-4190.jpg",
           "paper/p-4159.jpg",
+          "paper/p-4175.jpg",
           "paper/p-4161.jpg"
         ]
       },
       {
         "wall": "left",
-        "rows": 2,
-        "cols": 4,
+        "rows": 1,
+        "cols": 5,
         "files": [
           "paper/p-4160.jpg",
-          "paper/p-4184.jpg",
           "paper/p-4185.jpg",
           "paper/p-4183.jpg",
-          "paper/p-4175.jpg",
-          "paper/p-4186.jpg",
           "paper/p-4164.jpg",
           "paper/p-4181.jpg"
         ]
